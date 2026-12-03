@@ -62,7 +62,7 @@ class CampusActivity : Activity() {
             text = label; isAllCaps = false; setOnClickListener { action() }; bar.addView(this)
         }
         button("Zurück") { if (web.canGoBack()) web.goBack() else finish() }
-        courseButton = button("Kurse") { if (web.url?.substringBefore('?') == courses) showCourses() else web.loadUrl(courses) }
+        courseButton = button(if(intent.getBooleanExtra("select",false)) "Kurse übernehmen" else "Kurse") { if (web.url?.substringBefore('?') == courses) showCourses() else web.loadUrl(courses) }
         button("Sitzung beenden") { endSession() }
         address = TextView(this).apply { setPadding(16, 8, 16, 8); setTextColor(Color.DKGRAY); setBackgroundColor(Color.WHITE) }
         web = WebView(this)
@@ -114,12 +114,18 @@ class CampusActivity : Activity() {
               if (!anchor) return [];
               return [[new URL(anchor.href).searchParams.get('to'), anchor.textContent.trim(),
                 row.closest('table').caption?.textContent.trim() || 'Veranstaltungen']];
-            }).slice(0,500))()
+            }))()
         """.trimIndent()
         web.evaluateJavascript(script) { result ->
             if (closed || web.url?.substringBefore('?') != courses) return@evaluateJavascript
             val rows = runCatching { JSONTokener(result).nextValue() as? JSONArray }.getOrNull()
             if (rows == null || rows.length() == 0) { note("Keine Kurse erkannt. Du kannst die Originalansicht verwenden."); return@evaluateJavascript }
+            if(intent.getBooleanExtra("select",false)){
+                CookieManager.getInstance().flush()
+                setResult(RESULT_OK,Intent().putExtra("courses",rows.toString()))
+                finish()
+                return@evaluateJavascript
+            }
             val groups = linkedMapOf<String, MutableMap<String,String>>()
             for (i in 0 until rows.length()) {
                 val row=rows.optJSONArray(i) ?: continue

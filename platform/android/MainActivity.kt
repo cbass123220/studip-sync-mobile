@@ -18,6 +18,20 @@ import kotlin.math.min
 import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
+    private val host = "studip.tu-braunschweig.de"
+    private fun scopeTag(): String? {
+        val cookies = android.webkit.CookieManager.getInstance().getCookie("https://$host/dispatch.php/my_courses") ?: return null
+        val session = cookies.split(';').map { it.trim() }.firstOrNull {
+            it.substringBefore('=').equals("Seminar_Session", true) || it.substringBefore('=').equals("PHPSESSID", true)
+        } ?: return null
+        return java.security.MessageDigest.getInstance("SHA-256").digest(session.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+    private fun localDocument(relative:String):File {
+        val root = File(filesDir,"Unterlagen").canonicalFile
+        val file = File(filesDir,relative).canonicalFile
+        require(file.path.startsWith(root.path + File.separator))
+        return file
+    }
     private val worker = Executors.newSingleThreadExecutor()
     private var picker: MethodChannel.Result? = null
     private var picked: Uri? = null
@@ -28,6 +42,42 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "freeBytes" -> result.success(StatFs(filesDir.path).availableBytes)
+                        "scope" -> result.success(scopeTag())
+                        "wifi" -> {
+                            val manager=getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                            val caps=manager.getNetworkCapabilities(manager.activeNetwork)
+                            result.success(caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true)
+                        }
+                        "campusCookie" -> {
+                            val uri=Uri.parse(call.argument<String>("url"))
+                            require(uri.scheme=="https" && uri.host==host && uri.userInfo==null && (uri.port==-1 || uri.port==443))
+                            val scope=scopeTag()
+                            result.success(if(scope!=null && scope==call.argument<String>("scope")) android.webkit.CookieManager.getInstance().getCookie(uri.toString()) else null)
+                        }
+                        "linkBlob" -> {
+                            val hash=call.argument<String>("hash")!!
+                            require(Regex("[a-f0-9]{64}").matches(hash))
+                            val target=localDocument(call.argument<String>("relative")!!)
+                            val tmp=File(target.parentFile,".sync-"+java.util.UUID.randomUUID())
+                            try {
+                                android.system.Os.link(File(filesDir,"$hash.pdf").path,tmp.path)
+                                android.system.Os.rename(tmp.path,target.path)
+                            } finally {tmp.delete()}
+                            result.success(null)
+                        }
+                        "openLocal" -> {
+                            val file=localDocument(call.argument<String>("relative")!!)
+                            val uri=androidx.core.content.FileProvider.getUriForFile(this,packageName+".documents",file)
+                            val mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+                            val view=Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(Intent.createChooser(view,file.name))
+                            result.success(null)
+                        }
+                        "selectCourses" -> {
+                            if(picker!=null){result.error("busy","Auswahl läuft.",null);return@setMethodCallHandler}
+                            startActivityForResult(Intent(this,CampusActivity::class.java).putExtra("select",true),704)
+                            picker=result
+                        }
                         "campus" -> {
                             if (picker != null) { result.error("busy","Dateiauswahl läuft.", null); return@setMethodCallHandler }
                             startActivityForResult(Intent(this,CampusActivity::class.java),703)
@@ -86,6 +136,12 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Android activity result callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==704){
+            val rows=data?.getStringExtra("courses")
+            val scope=scopeTag()
+            picker?.success(if(resultCode==Activity.RESULT_OK && rows!=null && scope!=null) mapOf("scope" to scope, "courses" to rows) else null)
+            picker=null
+        }
         if (requestCode == 701 || requestCode == 703) {
             picked = if (resultCode == Activity.RESULT_OK) data?.data else null
             picker?.success(picked != null)
