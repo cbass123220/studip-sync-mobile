@@ -28,6 +28,11 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "freeBytes" -> result.success(StatFs(filesDir.path).availableBytes)
+                        "campus" -> {
+                            if (picker != null) { result.error("busy","Dateiauswahl läuft.", null); return@setMethodCallHandler }
+                            startActivityForResult(Intent(this,CampusActivity::class.java),703)
+                            picker=result
+                        }
                         "studip" -> {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://studip.tu-braunschweig.de/dispatch.php/my_courses")))
                             result.success(null)
@@ -81,7 +86,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Android activity result callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
-        if (requestCode == 701) {
+        if (requestCode == 701 || requestCode == 703) {
             picked = if (resultCode == Activity.RESULT_OK) data?.data else null
             picker?.success(picked != null)
             picker = null

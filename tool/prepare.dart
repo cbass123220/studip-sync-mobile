@@ -25,10 +25,12 @@ Future<void> main() async {
     var xml = manifest.readAsStringSync();
     xml = xml.replaceFirst('<application', '''<uses-permission android:name="android.permission.INTERNET"/>
     <application android:allowBackup="false" android:usesCleartextTraffic="false"''')
+      .replaceFirst('<activity', '<activity android:name=".CampusActivity" android:exported="false" /><activity')
       .replaceFirst('android:label="studip_sync_mobile"', 'android:label="Stud.IP Sync Mobile"');
     manifest.writeAsStringSync(xml);
-    File('platform/android/MainActivity.kt').copySync(
-      '$root/kotlin/de/studipsync/studip_sync_mobile/MainActivity.kt');
+    for (final activity in ['MainActivity','CampusActivity']) {
+      File('platform/android/$activity.kt').copySync('$root/kotlin/de/studipsync/studip_sync_mobile/$activity.kt');
+    }
   } finally {
     temp.deleteSync(recursive: true);
   }

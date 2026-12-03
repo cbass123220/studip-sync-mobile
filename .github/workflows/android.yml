@@ -1,5 +1,11 @@
 name: Android prototype
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -16,6 +22,7 @@ jobs:
         with:
           flutter-version: '3.38.7'
           cache: true
+      - run: dart tool/check_tu.dart
       - run: dart tool/prepare.dart
       - run: flutter pub get
       - run: flutter analyze
@@ -35,4 +42,4 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: flutter test integration_test/offline_test.dart -d emulator-5554
+          script: bash tool/device-check.sh

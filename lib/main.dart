@@ -93,9 +93,9 @@ class _DashboardState extends State<Dashboard> {
       await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Reader(hash,doc['name'] as String)));
     }
   }
-  Future<void> pick() async {
+  Future<void> pick([String method='pick']) async {
     try {
-      if(await android.invokeMethod<bool>('pick')==true && mounted) {
+      if(await android.invokeMethod<bool>(method)==true && mounted) {
         await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const Reader(null,'Eigenes PDF')));
       }
     } on PlatformException {if(mounted)setState(()=>status='Android-Dateiauswahl nicht verfügbar.');}
@@ -121,12 +121,13 @@ class _DashboardState extends State<Dashboard> {
       child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:850),child:ListView(padding:const EdgeInsets.all(20),children:[
         Text('TU Braunschweig',style:Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height:8),
-        const Text('Private Veranstaltungen öffnest du in Stud.IP. Lade dort ein PDF herunter und öffne es hier über die Dateiauswahl.'),
+        const Text('Öffne deine Veranstaltungen, wähle eine PDF und speichere sie für unterwegs.'),
         Wrap(spacing:8,children:[
-          OutlinedButton.icon(icon:const Icon(Icons.school_outlined),label:const Text('In Stud.IP anmelden'),onPressed:()async{
+          FilledButton.icon(onPressed:()=>pick('campus'),icon:const Icon(Icons.school_outlined),label:const Text('Meine Stud.IP-Kurse')),
+          OutlinedButton.icon(icon:const Icon(Icons.open_in_browser),label:const Text('Systembrowser'),onPressed:()async{
             try{await android.invokeMethod<void>('studip');}on PlatformException{if(mounted)setState(()=>status='Kein Browser verfügbar.');}
           }),
-          OutlinedButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('PDF vom Gerät öffnen'))]),
+          OutlinedButton.icon(onPressed:()=>pick(),icon:const Icon(Icons.folder_open),label:const Text('PDF vom Gerät öffnen'))]),
         const Divider(height:32),
         Text('Lineare Algebra für ET',style:Theme.of(context).textTheme.titleLarge),
         const Text('WS 2026/27 · Öffentliche Dozentenseite'),
