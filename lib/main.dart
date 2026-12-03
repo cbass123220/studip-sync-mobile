@@ -23,7 +23,7 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> {
   Shelf? shelf;
   CourseClient? connection;
-  List<Row> docs=[];
+  List<DocumentRow> docs=[];
   int used=0,quota=limit;
   String status='Lokale Unterlagen werden geöffnet.', query='';
   bool working=false, cancel=false;
@@ -78,7 +78,7 @@ class _DashboardState extends State<Dashboard> {
     await shelf!.set('last',last!);
     if(mounted)setState(()=>status='${entries.length} PDFs gefunden · ${saved.length} Offline-Dateien geprüft');
   });
-  Future<void> open(Row doc) async {
+  Future<void> open(DocumentRow doc) async {
     String? hash=doc['hash'] as String?;
     if(hash==null || !await shelf!.blob(hash).exists()){
       if(working)return;
@@ -100,7 +100,7 @@ class _DashboardState extends State<Dashboard> {
       }
     } on PlatformException {if(mounted)setState(()=>status='Android-Dateiauswahl nicht verfügbar.');}
   }
-  Future<void> versions(Row doc) async {
+  Future<void> versions(DocumentRow doc) async {
     final rows=await shelf!.history(doc['url'] as String);
     if(!mounted)return;
     final hash=await showDialog<String>(context:context,builder:(ctx)=>SimpleDialog(title:const Text('Gespeicherte Versionen'),
@@ -112,7 +112,7 @@ class _DashboardState extends State<Dashboard> {
   void dispose(){connection?.close();super.dispose();}
   @override
   Widget build(BuildContext context){
-    final folders=<String,List<Row>>{};
+    final folders=<String,List<DocumentRow>>{};
     for(final doc in docs){
       if(!(doc['name'] as String).toLowerCase().contains(query.toLowerCase()))continue;
       folders.putIfAbsent(doc['folder'] as String,()=>[]).add(doc);

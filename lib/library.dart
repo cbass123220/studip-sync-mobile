@@ -10,7 +10,7 @@ const android = MethodChannel('de.studipsync.mobile/documents');
 const limit = 5000 * 1000 * 1000;
 const reserve = 32 * 1024 * 1024;
 const maximum = 64 * 1024 * 1024;
-typedef Row = Map<String, Object?>;
+typedef DocumentRow = Map<String, Object?>;
 
 class Shelf {
   final Database db;
@@ -42,8 +42,8 @@ class Shelf {
     }
   });
 
-  Future<List<Row>> documents() => db.query('docs',where:'active=1 OR hash IS NOT NULL',orderBy:'folder,name');
-  Future<List<Row>> history(String url) => db.query('versions',where:'url=?',whereArgs:[url],orderBy:'saved DESC');
+  Future<List<DocumentRow>> documents() => db.query('docs',where:'active=1 OR hash IS NOT NULL',orderBy:'folder,name');
+  Future<List<DocumentRow>> history(String url) => db.query('versions',where:'url=?',whereArgs:[url],orderBy:'saved DESC');
   Future<String?> setting(String key) async =>
     (await db.query('settings',where:'key=?',whereArgs:[key])).firstOrNull?['value'] as String?;
   Future<void> set(String key,String value) async {
@@ -61,7 +61,7 @@ class Shelf {
     return total;
   }
 
-  Future<void> download(Row row,CourseClient network, {required int quota}) async {
+  Future<void> download(DocumentRow row,CourseClient network, {required int quota}) async {
     final current = row['hash'] as String?;
     final cached = current != null && await blob(current).exists();
     final response = await network.get(Uri.parse(row['url'] as String),
@@ -76,7 +76,7 @@ class Shelf {
       response.headers.value('etag'),response.headers.value('last-modified'));
   }
 
-  Future<void> store(Row row,Stream<List<int>> stream,int cap,int expected,String? etag,String? modified) async {
+  Future<void> store(DocumentRow row,Stream<List<int>> stream,int cap,int expected,String? etag,String? modified) async {
     if (cap<=0 || expected>cap) throw const FileSystemException('Speicher- oder Dateigrößenlimit erreicht.');
     final tmp=File('${home.path}/incoming.part');
     final output=await tmp.open(mode:FileMode.write);
