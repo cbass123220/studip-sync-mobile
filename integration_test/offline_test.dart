@@ -74,6 +74,28 @@ void main(){
     pref.quota=limit;await run();docs=await shelf.documents();expect(docs.firstWhere((r)=>r['name']=='Neu.csv')['hash'],isNotNull);
     await shelf.activate('public');await shelf.db.close();
   });
+  testWidgets('Public and private copies share storage and preserve an edited original',(_)async{
+    final shelf=await Shelf.open();await shelf.activate('2'*64);
+    const course=Course('course','WS','LA');
+    final bytes=fixture('dedup');
+    final before=await shelf.usage();
+    Future<DocumentRow> save(Entry entry,bool private)async{
+      final key=await shelf.record(course,entry,private:private);
+      await shelf.store(await shelf.lookup(key),Stream.value(bytes),10000,bytes.length,null,null);
+      return shelf.lookup(key);
+    }
+    final campus=await save(Entry(Uri.https(campusHost,'/sendfile.php'),'Blatt.pdf','Woche',id:'file'),true);
+    final web=await save(Entry(coursePage.resolve('Blatt.pdf'),'Blatt.pdf','Dozentenwebseite'),false);
+    expect(campus['hash'],web['hash']);expect(campus['local'],isNot(web['local']));
+    expect(await shelf.usage()-before,bytes.length);
+    final original=File('${shelf.home.path}/${campus['local']}');
+    await original.delete();await original.writeAsString('Meine Fassung');
+    final changed=fixture('revision');
+    await shelf.store(campus,Stream.value(changed),10000,changed.length,null,null);
+    expect(await original.readAsString(),'Meine Fassung');
+    expect((await shelf.lookup(campus['url'] as String))['local'],isNot(campus['local']));
+    await shelf.activate('public');await shelf.db.close();
+  });
   testWidgets('Offline PDFs survive restart, duplicate URLs and source updates',(_)async{
     final entries=parseIndex('<a href="tests/a.pdf">A</a><a href="tests/b.pdf">B</a>');
     final shelf=await Shelf.open();

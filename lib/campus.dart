@@ -120,6 +120,13 @@ int? listedSize(Element row){
     if(exact!=null && exact>=0)return exact;
     final match=RegExp(r'^(\d+)\s*(?:B|Bytes?)$',caseSensitive:false).firstMatch(node.text.trim());
     if(match!=null)return int.parse(match[1]!);
+    final estimate=RegExp(r'^(\d+(?:[,.]\d+)?)\s*([KMGT])(i?)B$',caseSensitive:false).firstMatch(node.text.trim());
+    if(estimate!=null){
+      final unit=estimate[2]!.toUpperCase(),step=estimate[3]!.isEmpty?1000:1024;
+      var scale=1;
+      for(var i=0;i<='KMGT'.indexOf(unit);i++){scale*=step;}
+      return (double.parse(estimate[1]!.replaceAll(',','.'))*scale).round();
+    }
   }
   return null;
 }

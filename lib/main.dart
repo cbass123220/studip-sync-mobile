@@ -18,7 +18,7 @@ class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
   @override State<Dashboard> createState()=>_DashboardState();
 }
-class _DashboardState extends State<Dashboard>{
+class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Shelf? shelf;
   Preferences prefs=Preferences();
   List<DocumentRow> rows=[];
@@ -28,13 +28,23 @@ class _DashboardState extends State<Dashboard>{
   bool locked=false;
   String status='',last='';
   DateTime repaint=DateTime(2000);
-  @override void initState(){super.initState();init();}
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);init();}
+  bool wasPaused=false;
+  bool initialized=false;
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.paused)wasPaused=true;
+    if(state==AppLifecycleState.resumed && wasPaused){
+      wasPaused=false;
+      if(initialized && prefs.setup && !locked)sync();
+    }
+  }
   Future<void> init()async{
     try{
       shelf=await Shelf.open();
       final current=await android.invokeMethod<String>('scope');
       if(shelf!.scope!='public' && ((current!=null && current!=shelf!.scope)||await android.invokeMethod<bool>('signedOut')==true))await shelf!.activate('public');
       await restore();
+      initialized=true;
       if(mounted && prefs.setup)await sync();
     }catch(_){say('Lokale Bibliothek konnte nicht geöffnet werden.');}
   }
@@ -151,7 +161,7 @@ class _DashboardState extends State<Dashboard>{
       }
     }on PlatformException{say('Aktion auf diesem Gerät nicht verfügbar.');}
   }
-  @override void dispose(){running?.cancel();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);running?.cancel();super.dispose();}
   @override Widget build(BuildContext context){
     final p=stats,enabled=shelf!=null&&!locked;
     final controls=ListView(padding:const EdgeInsets.all(20),children:[

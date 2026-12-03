@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html;
+import 'package:studip_sync_mobile/explorer.dart';
 import 'package:studip_sync_mobile/campus.dart';
 import 'package:studip_sync_mobile/source.dart';
 
@@ -29,6 +31,16 @@ void main(){
    second=true;entries.clear();calls.clear();await run();
    expect(entries.last.parts,['Labor','Woche']);expect(entries.last.name,'Tabelle.xlsx');expect(entries.last.stamp,'123');
    expect(calls,hasLength(3));
+ });
+ test('File manager separates identically named courses and folders',(){
+   final row={'courseId':'1','term':'WS','courseName':'Labor','parts':'["Woche"]','folderIds':'["aa"]'};
+   final second={...row,'courseId':'2'},other={...row,'folderIds':'["bb"]'};
+   expect(crumbs(row)[2],isNot(crumbs(second)[2]));
+   expect(crumbs(row).last,isNot(crumbs(other).last));expect(crumbs(row).last.name,'Woche');
+ });
+ test('Course list size can be an exact or estimated byte count',(){
+   int? size(String cell)=>listedSize(html.parse('<table><tr><td>$cell</td></tr></table>').querySelector('tr')!);
+   expect(size('12,5 kB'),12500);expect(size('2 MiB'),2097152);expect(size('33 Bytes'),33);
  });
  test('Redirect and route allow-list excludes foreign hosts and write actions',(){
    expect(permitted(Uri.parse('https://evil.invalid/dispatch.php/file/details/$a')),false);

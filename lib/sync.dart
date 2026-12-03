@@ -142,6 +142,7 @@ class Sync {
         }on LoginNeeded{progress.login=true;progress.errors.add('Stud.IP-Anmeldung erneuern');}
         on SocketException{progress.errors.add('Stud.IP nicht erreichbar');}
         on HttpException{progress.errors.add('Stud.IP-Kursübersicht nicht erreichbar');}
+        on Stopped{rethrow;} on WifiRequired{rethrow;} catch(_){progress.errors.add('Stud.IP-Kursübersicht konnte nicht gelesen werden');}
       }
       if(prefs.external && (prefs.mapped==null || prefs.selected(prefs.mapped!)))await scan(prefs.mapped??publicCourse,false);
       await ready();

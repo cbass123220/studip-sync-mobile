@@ -163,7 +163,16 @@ class Shelf {
       }
     }
     await file.parent.create(recursive:true);
-    await android.invokeMethod<void>('linkBlob',{'hash':hash,'relative':relative});
+    try{
+      await android.invokeMethod<void>('linkBlob',{'hash':hash,'relative':relative});
+    }catch(_){
+      var dir=file.parent;
+      final root=Directory('${home.path}/Unterlagen');
+      while(dir.path.startsWith('${root.path}/') && await dir.exists() && await dir.list().isEmpty){
+        await dir.delete();dir=dir.parent;
+      }
+      rethrow;
+    }
     return relative;
   }
   Future<void> relink(DocumentRow row)async{
