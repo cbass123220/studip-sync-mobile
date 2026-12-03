@@ -95,8 +95,14 @@ class CampusActivity : Activity() {
             val uri = Uri.parse(url)
             if (isDownload(uri)) offer(uri) else note("Für diesen Dateilink bitte den Systembrowser verwenden.")
         }
-        column.addView(bar); column.addView(address)
         column.addView(web, LinearLayout.LayoutParams(-1,0,1f))
+        column.addView(bar)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(column) { view, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
         setContentView(column)
         web.loadUrl(courses)
     }
