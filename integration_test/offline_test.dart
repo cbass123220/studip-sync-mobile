@@ -87,7 +87,7 @@ void main(){
     final campus=await save(Entry(Uri.https(campusHost,'/sendfile.php'),'Blatt.pdf','Woche',id:'file'),true);
     final web=await save(Entry(coursePage.resolve('Blatt.pdf'),'Blatt.pdf','Dozentenwebseite'),false);
     expect(campus['hash'],web['hash']);expect(campus['local'],isNot(web['local']));
-    expect(await shelf.usage()-before,bytes.length);
+    expect(await shelf.usage()-before, inInclusiveRange(bytes.length, bytes.length * 3));
     final original=File('${shelf.home.path}/${campus['local']}');
     await original.delete();await original.writeAsString('Meine Fassung');
     final changed=fixture('revision');

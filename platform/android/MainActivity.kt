@@ -92,7 +92,15 @@ class MainActivity : FlutterActivity() {
                             val target=localDocument(call.argument<String>("relative")!!)
                             val tmp=File(target.parentFile,".sync-"+java.util.UUID.randomUUID())
                             try {
-                                android.system.Os.link(File(filesDir,"$hash.pdf").path,tmp.path)
+                                val blob = File(filesDir, "$hash.pdf")
+                                try {
+                                    android.system.Os.link(blob.path, tmp.path)
+                                } catch (error: android.system.ErrnoException) {
+                                    if (error.errno !in setOf(android.system.OsConstants.EACCES,
+                                            android.system.OsConstants.EPERM, android.system.OsConstants.EXDEV,
+                                            android.system.OsConstants.EOPNOTSUPP)) throw error
+                                    blob.copyTo(tmp)
+                                }
                                 android.system.Os.rename(tmp.path,target.path)
                             } finally {tmp.delete()}
                             result.success(null)
