@@ -33,7 +33,7 @@ class _DashboardState extends State<Dashboard>{
     try{
       shelf=await Shelf.open();
       final current=await android.invokeMethod<String>('scope');
-      if(current!=null && shelf!.scope!='public' && current!=shelf!.scope)await shelf!.activate('public');
+      if(shelf!.scope!='public' && ((current!=null && current!=shelf!.scope)||await android.invokeMethod<bool>('signedOut')==true))await shelf!.activate('public');
       await restore();
       if(mounted && prefs.setup)await sync();
     }catch(_){say('Lokale Bibliothek konnte nicht geöffnet werden.');}

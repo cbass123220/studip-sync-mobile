@@ -42,7 +42,7 @@ class Preferences {
   Course? get mapped=>courses.where((c)=>c.id==externalCourse).firstOrNull;
   bool show(DocumentRow row){
     if(row['private']==1 && (!terms.contains(row['term']) || off.contains(row['courseId'])))return false;
-    if(row['private']==0 && !external)return false;
+    if(row['private']==0 && (!external || (mapped!=null&&!selected(mapped!))))return false;
     return allows(Entry(Uri(),row['name'] as String,row['folder'] as String,size:row['size'] as int?,originalParts:hierarchy(row).skip(3).toList()));
   }
 }

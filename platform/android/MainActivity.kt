@@ -19,12 +19,18 @@ import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
     private val host = "studip.tu-braunschweig.de"
-    private fun scopeTag(): String? {
+    private fun digest(value:String)=java.security.MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun scopeTag():String?{
+        val session=sessionTag() ?: return null
+        val saved=getSharedPreferences("campusProfile",MODE_PRIVATE)
+        return if(saved.getString("session",null)==session) saved.getString("scope",null) else session
+    }
+    private fun sessionTag(): String? {
         val cookies = android.webkit.CookieManager.getInstance().getCookie("https://$host/dispatch.php/my_courses") ?: return null
         val session = cookies.split(';').map { it.trim() }.firstOrNull {
             it.substringBefore('=').equals("Seminar_Session", true) || it.substringBefore('=').equals("PHPSESSID", true)
         } ?: return null
-        return java.security.MessageDigest.getInstance("SHA-256").digest(session.toByteArray()).joinToString("") { "%02x".format(it) }
+        return digest(session)
     }
     private fun localDocument(relative:String):File {
         val root = File(filesDir,"Unterlagen").canonicalFile
@@ -43,6 +49,7 @@ class MainActivity : FlutterActivity() {
                     when (call.method) {
                         "freeBytes" -> result.success(StatFs(filesDir.path).availableBytes)
                         "scope" -> result.success(scopeTag())
+                        "signedOut" -> result.success(getSharedPreferences("campusProfile",MODE_PRIVATE).getBoolean("signedOut",false))
                         "wifi" -> {
                             val manager=getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
                             val caps=manager.getNetworkCapabilities(manager.activeNetwork)
@@ -138,7 +145,13 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode,resultCode,data)
         if(requestCode==704){
             val rows=data?.getStringExtra("courses")
-            val scope=scopeTag()
+            val session=sessionTag()
+            val identity=data?.getStringExtra("account")
+            val scope=if(identity!=null)digest("$host/$identity") else session
+            if(resultCode==Activity.RESULT_OK && session!=null && scope!=null && rows!=null){
+                getSharedPreferences("campusProfile",MODE_PRIVATE).edit().putString("session",session)
+                    .putString("scope",scope).putBoolean("signedOut",false).commit()
+            }
             picker?.success(if(resultCode==Activity.RESULT_OK && rows!=null && scope!=null) mapOf("scope" to scope, "courses" to rows) else null)
             picker=null
         }
