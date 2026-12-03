@@ -1,34 +1,35 @@
-# Android-Testversion
+# Android-App installieren
 
-Öffne unter [Actions](https://github.com/cbass123220/studip-sync-mobile/actions/workflows/android.yml) den gewünschten Build. Der Abschnitt „Artifacts“ enthält nach erfolgreichem APK-Build „studip-sync-mobile-debug-apk“. GitHub verlangt für den Artefakt-Download üblicherweise eine Anmeldung. Entpacke die ZIP-Datei und öffne die APK auf dem Testgerät. Alternativ mit eingerichteter Android-Toolchain und verbundenem Testgerät:
+1. Öffne den [Android-Build](https://github.com/cbass123220/studip-sync-mobile/actions/workflows/android.yml) und wähle einen erfolgreichen Lauf für die gewünschte Version. Zum Herunterladen von Actions-Artefakten bei GitHub anmelden.
+2. Lade unter **Artifacts** das ZIP **studip-sync-mobile-0.2-parallel** herunter und entpacke es. Ziehe **studip-sync-mobile-0.2.apk** auf den laufenden Android-Emulator. Auf dem Tablet öffnest du die APK im Dateimanager und erlaubst dieser App bei Bedarf die Installation.
+3. Öffne **Stud.IP Sync Mobile 0.2**. Die Schritte für den vollständigen Download stehen in der [Kurzanleitung](README.md).
+
+## Vorhandene Installationen
+
+Die Parallel-APK hat eine eigene Android-Paketkennung. Die bisherige App mit ihren Dateien bleibt installiert. Bereits über den Android-Dateidialog exportierte PDFs bleiben an ihrem bisherigen Ziel und lassen sich über **PDF vom Gerät öffnen** aufrufen.
+
+Falls du den öffentlichen Offline-Katalog und die gespeicherten PDF-Versionen von 0.1 in die Parallel-App übernehmen möchtest, installiere beide Apps auf demselben Gerät. **Vor dem ersten Öffnen der Parallel-App** aus diesem Repository ausführen (Python ab 3.11, Android Platform Tools, für ein Tablet USB-Debugging):
 
 ```powershell
-adb install -r .\app-debug.apk
+py -3 tool/migrate_preview.py --serial emulator-5554
 ```
 
-Entwicklungsbuilds können verschiedene Debug-Signaturen tragen. Für die spätere Verteilung an Kommilitonen ist ein eigener, dauerhaft gesicherter Release-Schlüssel vorgesehen. Eine Deinstallation kann app-interne Unterlagen entfernen.
+Für ein Tablet die von `adb devices` angezeigte Seriennummer einsetzen. Das Skript schließt beide Apps, kopiert den öffentlichen Katalog und prüft die Inhaltsprüfsummen. Eine bereits eingerichtete Zielbibliothek wird geschützt. Die Anmeldung erfolgt in der neuen App erneut.
 
-## Erster Test mit dem eigenen Konto
+Für eine normale Erstinstallation ist auch **studip-sync-mobile-debug-apk** mit **app-debug.apk** verfügbar. Ein Update mit identischer Paketkennung und gleichem Signaturschlüssel migriert den bestehenden Katalog beim Öffnen. GitHub-Testläufe können unterschiedliche Debugschlüssel verwenden. Bei einem Signaturkonflikt die Parallel-APK wählen, damit die alten lokalen Daten erhalten bleiben.
 
-1. Tippe auf „Meine Stud.IP-Kurse“ und melde dich selbst über die Originalseite mit TUBS-ID und gegebenenfalls MFA an.
-2. Tippe auf „Kurse“. Auf der Veranstaltungsseite öffnet die Schaltfläche die Semester- und Kursauswahl für die aktuell von Stud.IP angezeigten Veranstaltungen. Den Stud.IP-Semesterfilter kannst du direkt auf der Seite ändern. Navigiere im gewählten Kurs zum gewünschten PDF.
-3. Bestätige den PDF-Download. Wähle im Android-Dialog den Zielort und einen eindeutigen Dateinamen. Die App öffnet die gespeicherte Datei. Auf „Sitzung beenden“ werden die lokalen WebView-Sitzungsdaten entfernt. Eine im Systembrowser vorhandene SSO-Sitzung wird dort separat verwaltet.
-4. Schließe die App, aktiviere den Flugmodus und öffne die Datei erneut über „PDF vom Gerät öffnen“. Bei einem externen Dateianbieter muss der gewählte Zielort auf dem Gerät offline verfügbar sein.
-5. Falls die Hochschule die eingebettete Anmeldung ablehnt oder eine zusätzliche MFA-Domain benötigt, tippe auf „Systembrowser“, melde dich dort an, lade ein PDF über Stud.IP herunter und öffne es über die Dateiauswahl.
+## Selbst bauen
 
-## Öffentliche Übungsblätter
-
-„Dateiliste laden“ aktiviert das LA-Verzeichnis. Ordner erscheinen, sobald PDF-Links vorhanden sind. Beim ersten Antippen lädt die App das PDF. Bereits geladene öffentliche Dateien sind nach einem Neustart auch offline verfügbar. Während eines Online-Abgleichs bleiben lokale Kopien lesbar. Auf dem Verlaufs-Symbol kannst du gespeicherte Fassungen wählen.
-
-## Lokaler Windows-Checkout
+Mit Flutter 3.38.7, JDK 17 und eingerichteter Android-Toolchain im Projektverzeichnis:
 
 ```powershell
-git clone https://github.com/cbass123220/studip-sync-mobile.git C:\StudIP-Sync-Mobile
-Set-Location C:\StudIP-Sync-Mobile
-flutter doctor -v
 dart tool/prepare.dart
 flutter pub get
-flutter run
+flutter analyze
+flutter test
+flutter build apk --debug
+flutter devices
+flutter test integration_test/offline_test.dart -d emulator-5554
 ```
 
-Flutter 3.38.7 ist die für den Prototyp festgelegte Version. [Flutter-Installation](https://docs.flutter.dev/install/manual) · [Android-Toolchain](https://docs.flutter.dev/platform-integration/android/setup)
+Die normale APK liegt unter `build/app/outputs/flutter-apk/app-debug.apk`. Die CI führt den Gerätetest im Flugmodus aus.

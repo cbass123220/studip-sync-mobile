@@ -24,11 +24,29 @@ Future<void> main() async {
     final manifest = File('$root/AndroidManifest.xml');
     var xml = manifest.readAsStringSync();
     xml = xml.replaceFirst('<application', '''<uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application android:allowBackup="false" android:usesCleartextTraffic="false"''')
       .replaceFirst('<activity', '<activity android:name=".CampusActivity" android:exported="false" /><activity')
       .replaceFirst('android:label="studip_sync_mobile"', 'android:label="Stud.IP Sync Mobile"');
+    xml=xml.replaceFirst('</application>', '''<provider android:name="androidx.core.content.FileProvider"
+      android:authorities="${r'${applicationId}'}.documents" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/documents"/></provider>
+      <provider android:name=".OfflineDocuments" android:authorities="${r'${applicationId}'}.offline"
+        android:permission="android.permission.MANAGE_DOCUMENTS" android:exported="true" android:grantUriPermissions="true">
+        <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter>
+      </provider></application>''');
+    final paths=File('$root/res/xml/documents.xml');
+    paths.parent.createSync(recursive:true);
+    paths.writeAsStringSync('<paths><files-path name="documents" path="Unterlagen/"/></paths>');
+    if (Platform.environment['STUDIP_PARALLEL_INSTALL']=='1') {
+      final gradle=File('android/app/build.gradle.kts');
+      final config=gradle.readAsStringSync();
+      if(!config.contains('defaultConfig {'))throw StateError('Android-Konfiguration nicht erkannt.');
+      gradle.writeAsStringSync(config.replaceFirst('defaultConfig {','defaultConfig {\n        applicationIdSuffix = ".fullsync"'));
+      xml=xml.replaceFirst('android:label="Stud.IP Sync Mobile"','android:label="Stud.IP Sync Mobile 0.2"');
+    }
     manifest.writeAsStringSync(xml);
-    for (final activity in ['MainActivity','CampusActivity']) {
+    for (final activity in ['MainActivity','CampusActivity','OfflineDocuments']) {
       File('platform/android/$activity.kt').copySync('$root/kotlin/de/studipsync/studip_sync_mobile/$activity.kt');
     }
   } finally {

@@ -62,7 +62,7 @@ class CampusActivity : Activity() {
             text = label; isAllCaps = false; setOnClickListener { action() }; bar.addView(this)
         }
         button("Zurück") { if (web.canGoBack()) web.goBack() else finish() }
-        courseButton = button("Kurse") { if (web.url?.substringBefore('?') == courses) showCourses() else web.loadUrl(courses) }
+        courseButton = button(if(intent.getBooleanExtra("select",false)) "Kurse übernehmen" else "Kurse") { if (web.url?.substringBefore('?') == courses) showCourses() else web.loadUrl(courses) }
         button("Sitzung beenden") { endSession() }
         address = TextView(this).apply { setPadding(16, 8, 16, 8); setTextColor(Color.DKGRAY); setBackgroundColor(Color.WHITE) }
         web = WebView(this)
@@ -114,12 +114,36 @@ class CampusActivity : Activity() {
               if (!anchor) return [];
               return [[new URL(anchor.href).searchParams.get('to'), anchor.textContent.trim(),
                 row.closest('table').caption?.textContent.trim() || 'Veranstaltungen']];
-            }).slice(0,500))()
+            }))()
         """.trimIndent()
         web.evaluateJavascript(script) { result ->
             if (closed || web.url?.substringBefore('?') != courses) return@evaluateJavascript
             val rows = runCatching { JSONTokener(result).nextValue() as? JSONArray }.getOrNull()
             if (rows == null || rows.length() == 0) { note("Keine Kurse erkannt. Du kannst die Originalansicht verwenden."); return@evaluateJavascript }
+            if(intent.getBooleanExtra("select",false)){
+                CookieManager.getInstance().flush()
+                val identity = """
+                    (() => {
+                      if (location.origin !== 'https://studip.tu-braunschweig.de' || location.pathname !== '/dispatch.php/my_courses') return null;
+                      const id = window.STUDIP?.USER_ID;
+                      if (typeof id === 'string' && /^[a-f0-9]{32}$/i.test(id)) return 'id:' + id.toLowerCase();
+                      for (const a of document.querySelectorAll('#profile-menu a[href], #avatar-menu a[href], header a[rel="me"]')) {
+                        const u = new URL(a.href);
+                        if (u.origin !== location.origin || u.pathname !== '/dispatch.php/profile') continue;
+                        const user = u.searchParams.get('username');
+                        if (user && /^[a-z0-9_.-]{1,128}$/i.test(user)) return 'name:' + user;
+                      }
+                      return null;
+                    })()
+                """.trimIndent()
+                web.evaluateJavascript(identity) { value ->
+                    if(closed || web.url?.substringBefore('?')!=courses)return@evaluateJavascript
+                    val account=runCatching { JSONTokener(value).nextValue() as? String }.getOrNull()
+                    setResult(RESULT_OK,Intent().putExtra("courses",rows.toString()).putExtra("account",account))
+                    finish()
+                }
+                return@evaluateJavascript
+            }
             val groups = linkedMapOf<String, MutableMap<String,String>>()
             for (i in 0 until rows.length()) {
                 val row=rows.optJSONArray(i) ?: continue
@@ -229,6 +253,7 @@ class CampusActivity : Activity() {
     }
     private fun endSession(){
         if(busy){note("Beende zuerst den Download.");return}
+        getSharedPreferences("campusProfile",MODE_PRIVATE).edit().clear().putBoolean("signedOut",true).commit()
         web.stopLoading();web.clearHistory();web.clearCache(true);WebStorage.getInstance().deleteAllData()
         CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush();finish() }
     }

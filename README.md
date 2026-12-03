@@ -1,23 +1,20 @@
 # Stud.IP Sync Mobile
 
-Android-Prototyp für die TU Braunschweig (Flutter). Lädt das PDF-Verzeichnis der LA-f-ET-Dozentenseite, zeigt Ordner mit relevanten Dateien und speichert ausgewählte PDFs für die Offline-Ansicht. Beim nächsten Start prüft die App bereits gespeicherte öffentliche Unterlagen mit HTTP-Validatoren. Geänderte Fassungen bleiben über „Versionen“ zugänglich.
+Flutter-App für die TU Braunschweig. Wähle ein Semester und die gewünschten Veranstaltungen. Die App durchsucht die Stud.IP-Dateibereiche bis in die Unterordner und speichert die gefundenen Unterlagen auf dem Android-Gerät. Im Standardmodus genügt eine Bestätigung für den gesamten ersten Download.
 
-„Meine Stud.IP-Kurse“ öffnet die Original-Anmeldung in einer Android-WebView. Die Kursauswahl gruppiert die sichtbaren Veranstaltungen nach Semester. Ein ausgewähltes Kurs-PDF kann über den Android-Dateidialog gespeichert und anschließend offline gelesen werden. Der Systembrowser steht als Alternative für Hochschul-Logins bereit. Automatischer Abgleich aller privaten Veranstaltungen und getrennte persistente Nutzerprofile sind noch in Entwicklung. Der Test mit persönlichem TU-Konto ist offen.
+## Erste Synchronisation
 
-## Android bauen
+1. Öffne **Anmelden und Kurse wählen** und melde dich auf der Originalseite der TU an. Öffne die Veranstaltungsübersicht. Falls Stud.IP selbst die Liste filtert, stelle dort das gewünschte Semester oder „Alle Semester“ ein.
+2. Tippe auf **Kurse übernehmen**, wähle die Semester und Veranstaltungen und lasse **Alle relevanten Dateien automatisch herunterladen** eingeschaltet.
+3. Tippe auf **Auswahl speichern und synchronisieren**. Die Vorschau zeigt die Dateianzahl und die bekannten Größen. Bestätige mit **Alle herunterladen**.
+4. Unter **Unterlagen** führt der Pfad von der Hochschule über Semester und Veranstaltung in die ursprünglichen Kursordner. Die Suche erfasst alle sichtbaren Dateien. Die Kennzeichnung **Offline verfügbar** und die Abschlussmeldung zeigen, was auf dem Gerät angekommen ist.
 
-Mit Flutter 3.38.7, JDK 17 und eingerichteter Android-Toolchain im Projektverzeichnis:
+Beim nächsten Start bzw. bei Rückkehr in die App beginnt der nächste Abgleich. **Jetzt synchronisieren** startet ihn manuell. Ein unterbrochener Download wird beim nächsten Abgleich neu begonnen. Bereits gespeicherte Dateien bleiben währenddessen lesbar. Fehlgeschlagene Dateien erscheinen in der Zusammenfassung.
 
-```powershell
-dart tool/prepare.dart
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --debug
-flutter devices
-flutter test integration_test/offline_test.dart -d <Android-Geräte-ID>
-```
+## Speicher und Quellen
 
-Der erste Befehl erzeugt den Android-Runner aus dem SDK und setzt die geprüften Android-Anpassungen ein. Änderungen am Runner gehören nach `platform/android` bzw. in das Vorbereitungsskript. Die APK liegt unter `build/app/outputs/flutter-apk/app-debug.apk`. Der CI-Workflow baut eine Test-APK und führt einen separaten Emulator-Test mit synthetischen PDFs aus. Buildstatus siehe GitHub Actions. Geräteinstallation und Testschritte stehen in [INSTALLATION.md](INSTALLATION.md).
+Das voreingestellte Limit beträgt 5 GB. In den Einstellungen lassen sich Semester, Kurse, Ordnernamen, Dateiendungen, Videos und Größen filtern. WLAN-Bindung und Download bei Bedarf sind optional. Über das Dateimenü kannst du eine lokale Kopie gezielt entfernen. Sie bleibt bis zur ausdrücklichen Wiederaufnahme ausgeschlossen.
 
-[Architektur und API-Prüfung](docs/ARCHITECTURE.md) · [Datenschutz](PRIVACY.md) · [Entwicklungsstand](ROADMAP.md)
+Die öffentliche LA-Dozentenseite lässt sich einem Kurs zuordnen. Dort erscheinen ihre Dateien unter **Dozentenwebseite**. Identische Inhalte teilen sich den Speicher, auch zwischen Stud.IP und der Website. Beide ursprünglichen Fundstellen bleiben auffindbar. Alte Fassungen und auf dem Server entfernte, lokal gespeicherte Unterlagen bleiben auf dem Gerät.
+
+[Installation und Aktualisierung](INSTALLATION.md) · [Testumfang](docs/TESTS.md) · [Datenschutz](PRIVACY.md) · [Technik](docs/ARCHITECTURE.md)

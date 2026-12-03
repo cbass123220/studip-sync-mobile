@@ -22,6 +22,7 @@ jobs:
         with:
           flutter-version: '3.38.7'
           cache: true
+      - run: python3 -m py_compile tool/migrate_preview.py
       - run: dart tool/check_tu.dart
       - run: dart tool/prepare.dart
       - run: flutter pub get
@@ -32,6 +33,17 @@ jobs:
         with:
           name: studip-sync-mobile-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Build side-by-side APK for previous debug installations
+        run: |
+          STUDIP_PARALLEL_INSTALL=1 dart tool/prepare.dart
+          flutter build apk --debug
+          cp build/app/outputs/flutter-apk/app-debug.apk studip-sync-mobile-0.2.apk
+          dart tool/prepare.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studip-sync-mobile-0.2-parallel
+          path: studip-sync-mobile-0.2.apk
           if-no-files-found: error
       - name: Enable KVM
         run: |
