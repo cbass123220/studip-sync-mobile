@@ -39,6 +39,7 @@ class _DashboardState extends State<Dashboard>{
     }catch(_){say('Lokale Bibliothek konnte nicht geöffnet werden.');}
   }
   Future<void> restore()async{
+    await android.invokeMethod<void>('visibleScope',{'scope':shelf!.scope});
     prefs=await Preferences.read(shelf!);
     last=await shelf!.setting('last/${shelf!.scope}')??'';
     await refresh();

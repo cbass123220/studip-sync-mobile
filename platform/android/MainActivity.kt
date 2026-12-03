@@ -47,9 +47,34 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "storedBytes" -> worker.execute {
+                            try {
+                                val seen = mutableSetOf<Pair<Long, Long>>()
+                                val originals = filesDir.listFiles().orEmpty().asSequence().filter {
+                                    it.name.matches(Regex("[a-f0-9]{64}\\.pdf")) || it.name.endsWith(".retained")
+                                }
+                                val tree = File(filesDir, "Unterlagen").walkTopDown()
+                                    .onEnter { it.canonicalFile == it.absoluteFile }.asSequence()
+                                val bytes = (originals + tree).filter { it.isFile && !it.name.startsWith(".sync-") }
+                                    .sumOf {
+                                        val st = android.system.Os.lstat(it.path)
+                                        if (seen.add(st.st_dev to st.st_ino)) st.st_size else 0L
+                                    }
+                                runOnUiThread { result.success(bytes) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("storage", "Speicherverbrauch nicht lesbar.", null) }
+                            }
+                        }
                         "freeBytes" -> result.success(StatFs(filesDir.path).availableBytes)
                         "scope" -> result.success(scopeTag())
                         "signedOut" -> result.success(getSharedPreferences("campusProfile",MODE_PRIVATE).getBoolean("signedOut",false))
+                        "visibleScope" -> {
+                            val value=call.argument<String>("scope")!!
+                            require(value=="public" || (value==scopeTag()) || value==getSharedPreferences("campusProfile",MODE_PRIVATE).getString("scope",null))
+                            getSharedPreferences("campusProfile",MODE_PRIVATE).edit().putString("visible",value).apply()
+                            contentResolver.notifyChange(android.provider.DocumentsContract.buildRootsUri(packageName+".offline"),null)
+                            result.success(null)
+                        }
                         "wifi" -> {
                             val manager=getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
                             val caps=manager.getNetworkCapabilities(manager.activeNetwork)

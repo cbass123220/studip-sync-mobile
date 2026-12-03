@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'campus.dart';
@@ -24,7 +23,7 @@ String safeName(String name){
 }
 String suffixed(String name,int index){
   final dot=name.lastIndexOf('.');
-  return dot<=0?'$name ($index)':'${name.substring(0,dot)} ($index)${name.substring(dot)}';
+  return dot<=name.lastIndexOf('/')+1?'$name ($index)':'${name.substring(0,dot)} ($index)${name.substring(dot)}';
 }
 List<String> hierarchy(DocumentRow row)=>[
   'TU Braunschweig',row['term'] as String? ?? publicCourse.term,row['courseName'] as String? ?? publicCourse.name,
@@ -68,6 +67,21 @@ class Shelf {
   }
   Future<void> activate(String value)async{
     if(value!='public'&&!RegExp('^[a-f0-9]{64}\$').hasMatch(value))throw const FormatException('Ungültiges Profil.');
+    if(value!='public'){
+      final imported='importedPublic/$value';
+      if(await setting(imported)!='yes'){
+        await db.transaction((tx)async{
+          for(final row in await tx.query('docs',where:'owner=? AND private=0',whereArgs:['public'])){
+            final key='$value/web/${row['remote']}';
+            await tx.insert('docs',{...row,'owner':value,'url':key,'local':null},conflictAlgorithm:ConflictAlgorithm.ignore);
+            for(final version in await tx.query('versions',where:'url=?',whereArgs:[row['url']])){
+              await tx.insert('versions',{...version,'url':key},conflictAlgorithm:ConflictAlgorithm.ignore);
+            }
+          }
+          await tx.insert('settings',{'key':imported,'value':'yes'},conflictAlgorithm:ConflictAlgorithm.replace);
+        });
+      }
+    }
     scope=value;await set('activeScope',value);
   }
   Future<String?> setting(String key)async=>(await db.query('settings',where:'key=?',whereArgs:[key])).firstOrNull?['value'] as String?;
@@ -80,7 +94,7 @@ class Shelf {
       (scope=='public'?file.url.toString():'$scope/web/${file.url}');
     final values={'url':key,'owner':scope,'name':file.name,'remote':file.url.toString(),'active':1,
       'folder':file.folder,'parts':jsonEncode(file.parts),'folderIds':jsonEncode(file.folderIds),
-      'term':course.term,'courseName':course.name,'courseId':course.id,'private':private?1:0,'size':file.size,'stamp':file.stamp};
+      'term':course.term,'courseName':course.name,'courseId':course.id,'private':private?1:0,if(file.size!=null)'size':file.size,'stamp':file.stamp};
     await db.transaction((tx)async{
       await tx.insert('docs',values,conflictAlgorithm:ConflictAlgorithm.ignore);
       await tx.update('docs',values,where:'url=?',whereArgs:[key]);
@@ -102,13 +116,7 @@ class Shelf {
     if(!RegExp(r'^[a-f0-9]{64}$').hasMatch(hash))throw const FormatException('Ungültige Dateireferenz.');
     return File('${home.path}/$hash.pdf');
   }
-  Future<int> usage()async{
-    var total=0;
-    await for(final f in home.list()){
-      if(f is File && (f.path.endsWith('.pdf')||f.path.endsWith('.retained')))total+=await f.length();
-    }
-    return total;
-  }
+  Future<int> usage()async=>await android.invokeMethod<int>('storedBytes')??0;
   Future<String> slot(String parent,String id,String name)async{
     final safe=safeName(name);
     return db.transaction((tx)async{

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'library.dart';
 
@@ -9,10 +10,16 @@ class Explorer extends StatefulWidget {
   @override State<Explorer> createState()=>_ExplorerState();
 }
 String formatSize(int bytes)=> bytes<1000?'$bytes B':bytes<1000000?'${(bytes/1000).toStringAsFixed(1)} kB':'${(bytes/1000000).toStringAsFixed(1)} MB';
+typedef Crumb = ({String name, String id});
+List<Crumb> crumbs(DocumentRow row){
+  final names=hierarchy(row);
+  final ids=(jsonDecode(row['folderIds'] as String? ?? 'null') as List?)??[];
+  return [for(var i=0;i<names.length;i++) (name:names[i],id:i==2?row['courseId'].toString():i>=3&&i-3<ids.length?ids[i-3].toString():names[i])];
+}
 class _ExplorerState extends State<Explorer> {
-  List<String> path=[];
+  List<Crumb> path=[];
   String query='';
-  bool matches(List<String> value,List<String> prefix){
+  bool matches(List<Crumb> value,List<Crumb> prefix){
     if(value.length<prefix.length)return false;
     for(var i=0;i<prefix.length;i++){if(value[i]!=prefix[i])return false;}
     return true;
@@ -23,17 +30,17 @@ class _ExplorerState extends State<Explorer> {
     'csv'||'xlsx'=>Icons.table_chart_outlined,_=>Icons.insert_drive_file_outlined
   };
   @override Widget build(BuildContext context){
-    final groups=<String,List<DocumentRow>>{},files=<DocumentRow>[];
+    final groups=<Crumb,List<DocumentRow>>{},files=<DocumentRow>[];
     for(final r in widget.rows){
-      final parts=hierarchy(r);
+      final parts=crumbs(r);
       if(query.isNotEmpty){
-        if([...parts,r['name']].join('/').toLowerCase().contains(query.toLowerCase()))files.add(r);
+        if([...parts.map((p)=>p.name),r['name']].join('/').toLowerCase().contains(query.toLowerCase()))files.add(r);
         continue;
       }
       if(!matches(parts,path))continue;
       if(parts.length==path.length){files.add(r);}else{groups.putIfAbsent(parts[path.length],()=>[]).add(r);}
     }
-    final dirs=groups.keys.toList()..sort();
+    final dirs=groups.keys.toList()..sort((a,b)=>a.name.compareTo(b.name));
     return PopScope(canPop:path.isEmpty,onPopInvokedWithResult:(popped,_){
       if(!popped&&path.isNotEmpty)setState(()=>path=path.sublist(0,path.length-1));
     },child:ListView(padding:const EdgeInsets.all(16),children:[
@@ -41,9 +48,9 @@ class _ExplorerState extends State<Explorer> {
       Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
         if(path.isNotEmpty)IconButton(icon:const Icon(Icons.arrow_back),tooltip:'Übergeordneter Ordner',onPressed:()=>setState(()=>path=path.sublist(0,path.length-1))),
         TextButton(onPressed:()=>setState(()=>path=[]),child:const Text('Unterlagen')),
-        for(var i=0;i<path.length;i++)TextButton(onPressed:()=>setState(()=>path=path.take(i+1).toList()),child:Text('› ${path[i]}'))
+        for(var i=0;i<path.length;i++)TextButton(onPressed:()=>setState(()=>path=path.take(i+1).toList()),child:Text('› ${path[i].name}'))
       ]),
-      for(final dir in dirs)ListTile(leading:const Icon(Icons.folder),title:Text(dir),
+      for(final dir in dirs)ListTile(leading:const Icon(Icons.folder),title:Text(dir.name),
         subtitle:Text('${groups[dir]!.length} Dateien · ${formatSize(groups[dir]!.fold<int>(0,(n,r)=>n+(r['size'] as int? ?? 0)))} (bekannte Größen)'),
         trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>path=[...path,dir])),
       for(final r in files)ListTile(leading:Icon(icon(r['name'] as String)),title:Text(r['name'] as String),

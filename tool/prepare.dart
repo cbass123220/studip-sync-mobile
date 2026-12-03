@@ -30,7 +30,11 @@ Future<void> main() async {
       .replaceFirst('android:label="studip_sync_mobile"', 'android:label="Stud.IP Sync Mobile"');
     xml=xml.replaceFirst('</application>', '''<provider android:name="androidx.core.content.FileProvider"
       android:authorities="${r'${applicationId}'}.documents" android:exported="false" android:grantUriPermissions="true">
-      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/documents"/></provider></application>''');
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/documents"/></provider>
+      <provider android:name=".OfflineDocuments" android:authorities="${r'${applicationId}'}.offline"
+        android:permission="android.permission.MANAGE_DOCUMENTS" android:exported="true" android:grantUriPermissions="true">
+        <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter>
+      </provider></application>''');
     final paths=File('$root/res/xml/documents.xml');
     paths.parent.createSync(recursive:true);
     paths.writeAsStringSync('<paths><files-path name="documents" path="Unterlagen/"/></paths>');
@@ -42,7 +46,7 @@ Future<void> main() async {
       xml=xml.replaceFirst('android:label="Stud.IP Sync Mobile"','android:label="Stud.IP Sync Mobile 0.2"');
     }
     manifest.writeAsStringSync(xml);
-    for (final activity in ['MainActivity','CampusActivity']) {
+    for (final activity in ['MainActivity','CampusActivity','OfflineDocuments']) {
       File('platform/android/$activity.kt').copySync('$root/kotlin/de/studipsync/studip_sync_mobile/$activity.kt');
     }
   } finally {
