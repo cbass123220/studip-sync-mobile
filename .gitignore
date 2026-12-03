@@ -1,0 +1,16 @@
+/.dart_tool/
+/build/
+/android/
+/.idea/
+/.flutter-plugins*
+/.metadata
+*.iml
+*.pdf
+*.db
+*.log
+*.jks
+*.keystore
+*.apk
+*.aab
+*.part
+.env*

@@ -1,0 +1,20 @@
+name: studip_sync_mobile
+description: Offline course documents for Android.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+  html: ^0.15.6
+  path_provider: ^2.1.5
+  sqflite: ^2.4.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
